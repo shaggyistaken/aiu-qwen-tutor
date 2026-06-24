@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Understanding Tutor</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1e222e; --line: #2a2f3d;
+    --text: #e7e9ee; --muted: #97a0b3; --accent: #6ea8fe; --accent2: #34d399;
+    --user: #243044; --tutor: #1b1f2b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; display: flex; }
+  .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .badge { font-size: 11px; color: var(--muted); border: 1px solid var(--line);
+    padding: 2px 8px; border-radius: 999px; }
+  #log { flex: 1; overflow-y: auto; padding: 20px; display: flex;
+    flex-direction: column; gap: 14px; }
+  .msg { max-width: 80%; padding: 11px 14px; border-radius: 12px; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--user); }
+  .msg.tutor { align-self: flex-start; background: var(--tutor); border: 1px solid var(--line); }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .composer { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); }
+  textarea { flex: 1; resize: none; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; }
+  button { background: var(--accent); color: #04122e; border: 0; border-radius: 10px;
+    padding: 0 18px; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  aside { width: 320px; background: var(--panel); border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 0; padding: 16px 18px 8px; }
+  #cards { overflow-y: auto; padding: 0 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px; font-size: 13px; }
+  .card .kind { font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--accent2); margin-bottom: 3px; }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; margin-top: 7px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent2); }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 4px; }
+  .row { display: flex; gap: 8px; padding: 0 14px 14px; }
+</style>
+</head>
+<body>
+  <div class="chat">
+    <header>
+      <h1>🧠 AI Understanding Tutor</h1>
+      <span class="badge">Qwen on Alibaba Cloud · MemoryAgent</span>
+    </header>
+    <div id="log"></div>
+    <div class="composer">
+      <textarea id="input" rows="2" placeholder="Ask anything about AI — e.g. 'What is a neural network?'"></textarea>
+      <button id="send">Send</button>
+    </div>
+  </div>
+  <aside>
+    <h2>What I remember about you</h2>
+    <div id="cards"></div>
+    <div class="row"><button class="ghost" id="reset" style="flex:1">Forget everything</button></div>
+  </aside>
+
+<script>
+  // A stable per-browser learner id so memory persists across sessions/reloads.
+  let learnerId = localStorage.getItem("learnerId");
+  if (!learnerId) { learnerId = "learner-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("learnerId", learnerId); }
+
+  const log = document.getElementById("log");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("send");
+
+  function add(role, text, meta) {
+    const el = document.createElement("div");
+    el.className = "msg " + (role === "user" ? "user" : "tutor");
+    el.textContent = text;
+    if (meta) { const m = document.createElement("div"); m.className = "meta";
+      m.textContent = meta; el.appendChild(m); }
+    log.appendChild(el); log.scrollTop = log.scrollHeight;
+  }
+
+  async function refreshCards() {
+    const r = await fetch(`/api/memory/${learnerId}`);
+    const { cards } = await r.json();
+    const box = document.getElementById("cards");
+    if (!cards.length) { box.innerHTML = '<div class="empty">Nothing yet. As we talk, I\'ll remember your goals, level, and what you\'ve mastered.</div>'; return; }
+    box.innerHTML = cards.map(c => `
+      <div class="card">
+        <div class="kind">${c.kind}</div>
+        <div>${c.content}</div>
+        <div class="bar"><i style="width:${Math.round(c.strength*100)}%"></i></div>
+      </div>`).join("");
+  }
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    add("user", text); input.value = ""; sendBtn.disabled = true;
+    add("tutor", "…thinking", "");
+    const thinking = log.lastChild;
+    try {
+      const r = await fetch("/api/chat", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ learner_id: learnerId, message: text }) });
+      const data = await r.json();
+      const bits = [];
+      if (data.recalled?.length) bits.push(`recalled ${data.recalled.length} memor${data.recalled.length>1?"ies":"y"}`);
+      if (data.new_cards?.length) bits.push(`learned ${data.new_cards.length} new`);
+      if (data.forgotten) bits.push(`forgot ${data.forgotten} stale`);
+      thinking.textContent = data.reply || "(no response)";
+      if (bits.length) { const m = document.createElement("div"); m.className = "meta";
+        m.textContent = bits.join(" · "); thinking.appendChild(m); }
+      refreshCards();
+    } catch (e) {
+      thinking.textContent = "Error reaching the tutor. Is the server running and DASHSCOPE_API_KEY set?";
+    } finally { sendBtn.disabled = false; }
+  }
+
+  sendBtn.onclick = send;
+  input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  document.getElementById("reset").onclick = async () => {
+    await fetch(`/api/reset/${learnerId}`, { method: "POST" });
+    log.innerHTML = ""; refreshCards();
+  };
+  refreshCards();
+</script>
+</body>
+</html>

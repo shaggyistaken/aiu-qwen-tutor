@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AI Understanding Tutor — Architecture</title>
+<style>
+  body { margin: 0; background: #fff; color: #11151c;
+    font: 15px/1.5 -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 36px; }
+  .sheet { width: 960px; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  .sub { color: #5b6473; margin: 0 0 24px; font-size: 14px; }
+  .flow { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .box { width: 560px; border: 2px solid #1f2733; border-radius: 14px;
+    padding: 16px 20px; background: #f7f9fc; }
+  .box h3 { margin: 0 0 6px; font-size: 16px; }
+  .box p { margin: 0; color: #4a5365; font-size: 13.5px; }
+  .box .tag { font-size: 11px; letter-spacing: .05em; text-transform: uppercase;
+    color: #2563eb; font-weight: 700; }
+  .cloud { border-color: #ea7a1f; background: #fff6ec; }
+  .cloud .tag { color: #ea7a1f; }
+  .db { border-color: #0e9f6e; background: #effaf4; width: 420px; }
+  .db .tag { color: #0e9f6e; }
+  .arrow { width: 2px; height: 30px; background: #9aa3b2; position: relative; }
+  .arrow::after { content: ""; position: absolute; bottom: -2px; left: -4px;
+    border: 5px solid transparent; border-top-color: #9aa3b2; }
+  .arrow.up::after { top: -2px; bottom: auto; border-top-color: transparent;
+    border-bottom-color: #9aa3b2; }
+  .pair { display: flex; gap: 18px; align-items: stretch; }
+  .label { font-size: 12px; color: #6b7280; margin: 4px 0; font-style: italic; }
+  .loop { border: 1.5px dashed #2563eb; border-radius: 12px; padding: 14px 18px;
+    width: 560px; background: #f3f7ff; margin-top: 6px; }
+  .loop b { color: #1d4ed8; }
+  .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; }
+  .step { background: #fff; border: 1px solid #c7d6f5; border-radius: 999px; padding: 3px 10px; }
+  footer { margin-top: 26px; color: #8a93a3; font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <h1>🧠 AI Understanding Tutor — System Architecture</h1>
+    <p class="sub">Qwen Cloud Global AI Hackathon · Track 1: MemoryAgent · by AI Understanding (501(c)(3))</p>
+
+    <div class="flow">
+      <div class="box">
+        <div class="tag">Frontend</div>
+        <h3>Browser UI</h3>
+        <p>Chat interface + live "what I remember about you" memory panel. Stores a stable learner ID so memory persists across sessions.</p>
+      </div>
+
+      <div class="label">HTTP / JSON&nbsp; (POST /api/chat, GET /api/memory)</div>
+      <div class="arrow"></div>
+
+      <div class="box">
+        <div class="tag">Backend · FastAPI (deployed on Alibaba Cloud)</div>
+        <h3>Tutoring + Memory Service</h3>
+        <p>Runs the MemoryAgent loop for every turn.</p>
+        <div class="loop">
+          <b>Per-turn loop:</b>
+          <div class="steps">
+            <span class="step">1 · Recall top-k memories</span>
+            <span class="step">2 · Teach with Qwen</span>
+            <span class="step">3 · Extract new memories</span>
+            <span class="step">4 · Decay &amp; forget stale</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pair" style="margin-top:18px;">
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div class="arrow"></div>
+          <div class="box cloud">
+            <div class="tag">☁️ Alibaba Cloud Model Studio (DashScope)</div>
+            <h3>Qwen Models</h3>
+            <p><b>qwen-plus</b> — tutoring + memory extraction<br>
+               <b>text-embedding-v3</b> — memory card embeddings</p>
+            <p style="margin-top:6px;font-size:12px;color:#8a5a23;">via app/qwen_client.py · base_url → *.aliyuncs.com</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div class="arrow"></div>
+          <div class="box db">
+            <div class="tag">Persistence</div>
+            <h3>SQLite</h3>
+            <p>Durable <b>memory_cards</b> (embedding, strength, timestamps) + message log. Survives restarts → cross-session memory.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>All language reasoning and all embeddings run on Qwen models hosted on Alibaba Cloud.</footer>
+  </div>
+</body>
+</html>

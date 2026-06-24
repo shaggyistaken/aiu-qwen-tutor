@@ -1,0 +1,12 @@
+services:
+  tutor:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TUTOR_DB=/app/data/tutor.db
+    restart: unless-stopped
